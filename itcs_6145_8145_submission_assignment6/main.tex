@@ -1,6 +1,7 @@
 \documentclass[sigconf,nonacm]{acmart}
 
 \usepackage{hyperref}
+\usepackage{xurl}
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage{xcolor}
@@ -92,10 +93,15 @@ Within $T \in \{64, 128, 256, 512\}$, smaller tile sizes yield better throughput
 
 \section*{4. Visualization and Trajectory Outputs}
 \subsection*{4.1 Rendered Animation (Google Drive Link)}
-The rendered galaxy evolution video (\texttt{gyoung22\_sim256K.mp4}), generated from the 600-step $N=262{,}144$ simulation using \texttt{vis\_tools/\allowbreak render\_trajectory.py}, is hosted at: \texttt{[Insert Google Drive Link]}.
+The rendered galaxy evolution video (\texttt{gyoung22\_sim256K.mp4}), generated from the 600-step $N=262{,}144$ simulation using \texttt{vis\_tools/\allowbreak render\_trajectory.py}, is hosted at:
+\url{https://drive.google.com/file/d/1CyBwTUINSf9l6g3K1MfT9yUcdA8OJ0sp/view?usp=drive_link}
 
 \subsection*{4.2 Trajectory Output \texttt{sim256.nbod} (Google Drive Link)}
-The full 61-frame binary trajectory file (\texttt{$\approx 384$\,MB}, steps $0$--$600$ at $\text{freq}=10$) is hosted at: \texttt{[Insert Google Drive Link]}.
+The full 61-frame binary trajectory file (\texttt{opt-sim.nbod}, $\approx 384$\,MB, steps $0$--$600$ at $\text{freq}=10$) is hosted at:
+\url{https://drive.google.com/file/d/1fxCUlLXybLAf11Ufj2vJ5KzwM1J9J0lO/view?usp=drive_link}
+
+\noindent Both deliverables are also accessible in the shared project Google Drive folder:
+\url{https://drive.google.com/drive/folders/17W7Dl3CZGWemKTb9YMveKk6DnEZj9PwV?usp=drive_link}
 
 \subsection*{4.3 Energy Time-Series Plot}
 Figure~\ref{fig:energy-timeseries} shows kinetic energy, potential energy, total energy, and percentage energy drift evaluated on the GPU across all 61 saved snapshots for \texttt{v1}, \texttt{v2}, and \texttt{opt}. All three curves overlap cleanly and maintain $|dE/E_0| \le 0.0022\%$ through $t = 3.0$.
@@ -108,7 +114,7 @@ Figure~\ref{fig:energy-timeseries} shows kinetic energy, potential energy, total
 \end{figure}
 
 \section*{5. Source Code}
-The complete project repository is available on GitHub at: \texttt{[Insert GitHub Repository Link]}. Compact verbatim copies of the core CUDA source files, shared header (\texttt{common.cuh}), and \texttt{Makefile} are included below.
+The complete project repository is available on GitHub at: \url{https://github.com/younggraham-t/itcs6145-assignment6.git}. Compact verbatim copies of the core CUDA source files, shared header (\texttt{common.cuh}), and \texttt{Makefile} are included below.
 
 \subsection*{5.1 Shared Utilities and I/O (\texttt{common.cuh})}
 \lstinputlisting[language=C++,basicstyle=\ttfamily\tiny]{common.cuh}
