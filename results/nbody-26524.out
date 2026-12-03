@@ -1,0 +1,112 @@
+Wed Dec  2 09:31:52 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.196.07             Driver Version: 580.196.07     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce GTX 1080 Ti     On  |   00000000:1A:00.0 Off |                  N/A |
+| 23%   23C    P8              8W /  250W |       2MiB /  11264MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+rm -f nbody-cuda-v1 nbody-cuda-v2 nbody-opt *.o sim.nbod sim256.nbod
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v1.cu -o nbody-cuda-v1
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+src/nbody_cuda_v1.cu: In function ‘EnergyMetrics compute_energy_momentum(const float*, const float*, const float*, const float*, const float*, const float*, const float*, double*, double*, double*, double*, double*, int, float, float, int)’:
+src/nbody_cuda_v1.cu:38:29: warning: unused parameter ‘block_size’ [-Wunused-parameter]
+   38 |     int N, float G, float eps2, int block_size)
+      |                         ~~~~^~~~~~~~~~
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v2.cu -o nbody-cuda-v2
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_opt.cu -o nbody-opt
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+================================================================
+  ITCS 6145/8145 Assignment 8 — Naive CUDA Baseline (v1)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Grid: 1024 blocks, Block: 256 threads
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: results/v1-sim.nbod
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+  [step   50/ 600] t= 0.2500  E=-8.978483e-02  |dE/E0|=0.0000%  |P|=1.0000e+00
+  [step  100/ 600] t= 0.5000  E=-8.978480e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  150/ 600] t= 0.7500  E=-8.978478e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  200/ 600] t= 1.0000  E=-8.978477e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  250/ 600] t= 1.2500  E=-8.978480e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  300/ 600] t= 1.5000  E=-8.978496e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  350/ 600] t= 1.7500  E=-8.978530e-02  |dE/E0|=0.0005%  |P|=1.0000e+00
+  [step  400/ 600] t= 2.0000  E=-8.978572e-02  |dE/E0|=0.0010%  |P|=1.0000e+00
+  [step  450/ 600] t= 2.2500  E=-8.978634e-02  |dE/E0|=0.0017%  |P|=1.0000e+00
+  [step  500/ 600] t= 2.5000  E=-8.978676e-02  |dE/E0|=0.0021%  |P|=1.0000e+00
+  [step  550/ 600] t= 2.7500  E=-8.978686e-02  |dE/E0|=0.0022%  |P|=1.0000e+00
+  [step  600/ 600] t= 3.0000  E=-8.978684e-02  |dE/E0|=0.0022%  |P|=1.0000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v1
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Block size                : 256
+  Total GPU time            : 246273.70 ms (246.274 s)
+  Total Wall-clock time     : 246281.31 ms (246.281 s)
+  I/O Snapshot time         : 233587.71 ms (233.588 s)
+  Avg time per step         : 410.456 ms
+  Interaction Rate          : 167.422 billion pairs/sec
+  Performance               : 3348.44 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868402e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7777e-07
+  Frames saved to file      : 61 -> results/v1-sim.nbod
+================================================================
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 256 threads/block
+       Shared Memory per block: 4096 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: results/v2-sim.nbod
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+  [step   50/ 600] t= 0.2500  E=-8.978483e-02  |dE/E0|=0.0000%  |P|=1.0000e+00
+  [step  100/ 600] t= 0.5000  E=-8.978480e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  150/ 600] t= 0.7500  E=-8.978478e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  200/ 600] t= 1.0000  E=-8.978477e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  250/ 600] t= 1.2500  E=-8.978480e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  300/ 600] t= 1.5000  E=-8.978496e-02  |dE/E0|=0.0001%  |P|=1.0000e+00
+  [step  350/ 600] t= 1.7500  E=-8.978529e-02  |dE/E0|=0.0005%  |P|=1.0000e+00
+  [step  400/ 600] t= 2.0000  E=-8.978572e-02  |dE/E0|=0.0010%  |P|=1.0000e+00
+  [step  450/ 600] t= 2.2500  E=-8.978634e-02  |dE/E0|=0.0017%  |P|=1.0000e+00
+  [step  500/ 600] t= 2.5000  E=-8.978676e-02  |dE/E0|=0.0021%  |P|=1.0000e+00
+  [step  550/ 600] t= 2.7500  E=-8.978686e-02  |dE/E0|=0.0022%  |P|=1.0000e+00
+  [step  600/ 600] t= 3.0000  E=-8.978684e-02  |dE/E0|=0.0022%  |P|=1.0000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=256)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 256
+  Total GPU time            : 132979.17 ms (132.979 s)
+  Total Wall-clock time     : 132983.52 ms (132.984 s)
+  I/O Snapshot time         : 118329.47 ms (118.329 s)
+  Avg time per step         : 221.632 ms
+  Interaction Rate          : 310.061 billion pairs/sec
+  Performance               : 6201.22 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 61 -> results/v2-sim.nbod
+================================================================

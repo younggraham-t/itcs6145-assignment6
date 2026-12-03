@@ -1,0 +1,255 @@
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{ITCS 6145/8145}
+\rhead{Assignment 8 -- Parallel N-body Simulation}
+\rfoot{\thepage}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  backgroundcolor=\color{white},
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=4,
+  literate={—}{{---}}1 {ö}{{\"o}}1 {ï}{{\"\i}}1
+}
+
+\title{Assignment 8 -- Parallel N-body Simulation}
+\author{Graham Young}
+\affiliation{%
+  \institution{University of North Carolina at Charlotte}
+  \department{Department of Computer Science}
+  \city{Charlotte}
+  \state{NC}
+  \country{USA}
+}
+\email{gyoung22@charlotte.edu}
+
+\begin{document}
+\maketitle 
+
+\section*{1. Build Instructions and Experimental Setup}
+\subsection*{1.1 Hardware and Software Environment}
+All primary benchmarks and Nsight Compute kernel profiles were collected on a single GPU node running on UNC Charlotte's cluster:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{GPU:} NVIDIA TITAN RTX (Turing architecture, Compute Capability~7.5, 72~SMs, 24{,}576~MiB memory).
+    \item \textbf{Driver and Toolchain:} NVIDIA Driver 595.91.07, CUDA~13.2 (\texttt{nvcc} with \texttt{-O3 -std=c++17 -arch=native --use\_fast\_math -lineinfo}), and NVIDIA Nsight Compute (\texttt{ncu}).
+    \item \textbf{Benchmark Dataset:} \texttt{IC\_gen/galaxy-256k.dat} ($N = 262{,}144$ particles, $G = 1.0$, $\epsilon = 0.01$, $\Delta t = 0.005$), integrated for 600 timesteps ($t_{\text{end}} = 3.0$).
+\end{itemize}
+
+\subsection*{1.2 Compilation and Execution}
+The \texttt{Makefile} builds all four binaries (\texttt{v1}, \texttt{v2}, \texttt{opt}, and \texttt{eval-energy}) and supports \texttt{CUDA\_ARCH} (\texttt{auto} or \texttt{native}) plus a coarsening toggle (\texttt{OPT\_COARSE}, default \texttt{4} or \texttt{2}):
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\footnotesize]
+make clean && make all CUDA_ARCH=native
+make sweep SWEEP_STEPS=600 V1_BLOCKS="64 128 256 512"
+make eval-energy CUDA_ARCH=native && make energy
+\end{lstlisting}
+Individual runs accept CLI flags for the input dataset, timestep count, block/tile size, and trajectory output (e.g., \texttt{--in}, \texttt{--tile 32}, \texttt{--steps 600}, \texttt{--out}, or \texttt{--no-out}).
+
+\section*{2. Correctness Verification}
+\subsection*{2.1 Energy Conservation and Momentum Checks}
+Each solver computes kinetic energy $\mathrm{KE} = \frac{1}{2}\sum_i m_i |\mathbf{v}_i|^2$, softened gravitational potential energy $\mathrm{PE} = -\frac{1}{2}\sum_{i \neq j} \frac{G m_i m_j}{\sqrt{r_{ij}^2 + \epsilon^2}}$, and total linear momentum $\mathbf{P} = \sum_i m_i \mathbf{v}_i$ on the GPU in \texttt{double} precision, verifying $|E_{\text{end}} - E_0| / |E_0| \le 1.0\%$. Starting from $E_0 = -8.978485 \times 10^{-2}$ ($\mathrm{KE}_0 = 7.941648 \times 10^{-1}$, $\mathrm{PE}_0 = -8.839497 \times 10^{-1}$, $|\mathbf{P}_0| = 1.000000$) on \texttt{galaxy-256k.dat} over 600 steps, all three versions passed:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{nbody-cuda-v1} ($B{=}256$):} $E_{\text{end}} = -8.97868402 \times 10^{-2}$, relative energy error $= 0.0022\%$, relative momentum drift $= 2.7777 \times 10^{-7}$.
+    \item \textbf{\texttt{nbody-cuda-v2} ($T{=}256$):} $E_{\text{end}} = -8.97868392 \times 10^{-2}$, relative energy error $= 0.0022\%$, relative momentum drift $= 2.7708 \times 10^{-7}$.
+    \item \textbf{\texttt{nbody-opt} ($T{=}32, C{=}4$):} $E_{\text{end}} = -8.97868134 \times 10^{-2}$, relative energy error $= 0.0022\%$, relative momentum drift $= 6.9135 \times 10^{-8}$ (lower drift due to exact pairwise symmetry $\mathbf{F}_{ij} = -\mathbf{F}_{ji}$).
+\end{itemize}
+
+\subsection*{2.2 Binary Trajectory Format Validation}
+Trajectory files use the binary \texttt{.nbod} format in \texttt{common.cuh}: a packed 72-byte header (\texttt{NbodHeader}, checked with \texttt{static\_assert}) containing the magic string \texttt{"NBODSIMU\textbackslash 0"}, \texttt{version = 1}, \texttt{N}, \texttt{G}, \texttt{epsilon}, \texttt{dt}, and 32~reserved bytes, followed by frames storing a 64-bit step index, a \texttt{double} simulation time, and six \texttt{float[N]} arrays ($x, y, z, v_x, v_y, v_z$). Saving every 10 steps across 600 timesteps produced 61 valid frames per run (\texttt{v1-sim.nbod}, \texttt{v2-sim.nbod}, and \texttt{opt-sim.nbod}), validated identically by \texttt{eval-energy} and the reference renderer.
+
+\section*{3. Performance Comparison}
+Figure~\ref{fig:sweep-comparison} summarizes the 600-step benchmark sweep across block/tile sizes on the NVIDIA TITAN RTX ($N = 262{,}144$).
+
+\begin{figure*}[tbp]
+    \centering
+    \includegraphics[width=\textwidth]{sweep_comparison.png}
+    \caption{End-to-end 600-step GPU runtime, effective GFLOP/s throughput, and speedup over best \texttt{v1} across block/tile sizes on NVIDIA TITAN RTX ($N = 262{,}144$).}
+    \label{fig:sweep-comparison}
+\end{figure*}
+
+\subsection*{3.1 \texttt{nbody-cuda-v1} vs. \texttt{nbody-cuda-v2}}
+Across the 600-step TITAN RTX sweep ($N = 262{,}144$), shared-memory tiling in \texttt{nbody-cuda-v2} outperforms the naive \texttt{nbody-cuda-v1} baseline at every block/tile size, reducing minimum runtime from $99.73\text{~s}$ ($B{=}64$, $8{,}268.85\text{~GFLOP/s}$) to $76.22\text{~s}$ ($T{=}64$, $10{,}819.26\text{~GFLOP/s}$) for a $1.31\times$ speedup ($1.37\times$ comparing $B{=}256$ vs.\ $T{=}64$). As shown in Appendix~\ref{app:ncu-summary}, \texttt{v1} is bottlenecked by un-tiled L1/global load queue stalls ($88.35\%$ L1/TEX throughput, $50\%$ FP32 Roofline peak). Staging $j$-particle tiles in \texttt{\_\_shared\_\_ float4} memory drops memory throughput to $31.34\%$ and shifts \texttt{v2} to an FMA-bound $65\%$ of peak FP32 throughput.
+
+\subsection*{3.2 Tile Size Benchmark ($T \in \{64, 128, 256, 512\}$)}
+Within $T \in \{64, 128, 256, 512\}$, smaller tile sizes yield better throughput for both \texttt{v1} and \texttt{v2}, with \texttt{v2} peaking at $T{=}64$ ($76.22\text{~s}$, $10{,}819.26\text{~GFLOP/s}$) and remaining nearly flat at $T{=}128$ ($76.43\text{~s}$) before tapering to $78.56\text{~s}$ at $T{=}256$ and $82.93\text{~s}$ at $T{=}512$. Smaller blocks increase the number of independent thread blocks per SM ($4{,}096$ blocks at $T{=}64$ vs.\ $512$ at $T{=}512$) and reduce intra-block \texttt{\_\_syncthreads()} wait latency across tile phases. At $T{=}512$, coarser barrier synchronization and lower scheduling flexibility lead to an $8.8\%$ runtime slowdown relative to $T{=}64$.
+
+\subsection*{3.3 Optimized Variant (\texttt{nbody-opt})}
+\texttt{nbody-opt} achieves peak performance at $T{=}32$ ($C{=}4$), finishing 600 steps in $54.68\text{~s}$ ($91.14\text{~ms/step}$, $15{,}080.24\text{~GFLOP/s}$ effective), which is $1.82\times$ faster than best \texttt{v1} and $1.39\times$ faster than best \texttt{v2}. Combining Newton's third-law cyclic symmetry, \texttt{\_\_shfl\_xor\_sync} warp exchanges, SoA acceleration writes, and register coarsening ($C{=}4$) cuts executed instructions by $35.8\%$ relative to \texttt{v2} while keeping the single-warp $T{=}32$ path free of cross-warp shared-memory staging. Larger tiles ($T \in \{64, 128, 256, 512\}$) incur multi-warp reduction barriers and shared-memory residency limits ($59.19$--$62.63\text{~s}$). Over the full 600-step sweep, $C{=}4$ outperforms $C{=}2$ at $T{=}32$ ($54.68\text{~s}$ vs.\ $56.04\text{~s}$), while $C{=}2$ is slightly faster at $T{=}64$ and $T{=}128$ ($57.53\text{~s}$ and $56.77\text{~s}$) due to lower register pressure and doubled grid parallelism.
+
+\section*{4. Visualization and Trajectory Outputs}
+\subsection*{4.1 Rendered Animation (Google Drive Link)}
+The rendered galaxy evolution video (\texttt{gyoung22\_sim256K.mp4}), generated from the 600-step $N=262{,}144$ simulation using \texttt{vis\_tools/\allowbreak render\_trajectory.py}, is hosted at: \texttt{[Insert Google Drive Link]}.
+
+\subsection*{4.2 Trajectory Output \texttt{sim256.nbod} (Google Drive Link)}
+The full 61-frame binary trajectory file (\texttt{$\approx 384$\,MB}, steps $0$--$600$ at $\text{freq}=10$) is hosted at: \texttt{[Insert Google Drive Link]}.
+
+\subsection*{4.3 Energy Time-Series Plot}
+Figure~\ref{fig:energy-timeseries} shows kinetic energy, potential energy, total energy, and percentage energy drift evaluated on the GPU across all 61 saved snapshots for \texttt{v1}, \texttt{v2}, and \texttt{opt}. All three curves overlap cleanly and maintain $|dE/E_0| \le 0.0022\%$ through $t = 3.0$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{energy_timeseries.png}
+    \caption{GPU-evaluated kinetic, potential, and total energy conservation across 600 timesteps on \texttt{galaxy-256k.dat} for \texttt{v1}, \texttt{v2}, and \texttt{opt}.}
+    \label{fig:energy-timeseries}
+\end{figure}
+
+\section*{5. Source Code}
+The complete project repository is available on GitHub at: \texttt{[Insert GitHub Repository Link]}. Compact verbatim copies of the core CUDA source files, shared header (\texttt{common.cuh}), and \texttt{Makefile} are included below.
+
+\subsection*{5.1 Shared Utilities and I/O (\texttt{common.cuh})}
+\lstinputlisting[language=C++,basicstyle=\ttfamily\tiny]{common.cuh}
+
+\subsection*{5.2 \texttt{nbody-cuda-v1} (\texttt{nbody\_cuda\_v1.cu})}
+\lstinputlisting[language=C++,basicstyle=\ttfamily\tiny]{nbody_cuda_v1.cu}
+
+\subsection*{5.3 \texttt{nbody-cuda-v2} (\texttt{nbody\_cuda\_v2.cu})}
+\lstinputlisting[language=C++,basicstyle=\ttfamily\tiny]{nbody_cuda_v2.cu}
+
+\subsection*{5.4 \texttt{nbody-opt} (\texttt{nbody\_cuda\_opt.cu})}
+\lstinputlisting[language=C++,basicstyle=\ttfamily\tiny]{nbody_cuda_opt.cu}
+
+\subsection*{5.5 Build Script (\texttt{Makefile})}
+\lstinputlisting[language=make,basicstyle=\ttfamily\tiny]{Makefile}
+
+\clearpage
+\appendix
+    \section{Nsight Compute Kernel Profiling Summary}
+    \label{app:ncu-summary}
+
+    All profiles in Table~\ref{tab:ncu-titanrtx} were collected on an NVIDIA TITAN RTX
+    (Compute Capability~7.5, 72~SMs) using NVIDIA Nsight Compute
+    (\texttt{ncu --launch-skip 1 --launch-count 1 --set full}) on the
+    $N = 262{,}144$ dataset (\texttt{galaxy-256k.dat}). Reported durations reflect
+    hardware kernel execution time (\texttt{Duration}) for a single force-kernel
+    launch rather than the outer CUDA timer, which is inflated by 31-pass profiling
+    replay.
+
+    \begin{table*}[tbp]
+    \centering
+    \caption{Nsight Compute (\texttt{--set full}) hardware metrics across all five profiled force-kernel configurations on NVIDIA TITAN RTX ($N = 262{,}144$).}
+	\label{tab:ncu-titanrtx}
+    \small
+    \begin{adjustbox}{max width=\textwidth}
+    \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    \textbf{Metric} &
+    \textbf{\texttt{v1} ($B{=}256$)} &
+    \textbf{\texttt{v2} ($T{=}64$)} &
+    \textbf{\texttt{opt} ($T{=}32, C{=}4$)} &
+    \textbf{\texttt{opt} ($T{=}64, C{=}4$)} &
+    \textbf{\texttt{opt} ($T{=}32, C{=}2$)} \\
+    \midrule
+    Grid $\times$ Block & $1024 \times 256$ & $4096 \times 64$ & $2048 \times 32$ & $1024 \times 64$ & $4096 \times 32$ \\
+    Kernel Duration (ms) & 208.49 & 151.83 & 108.39 & 121.17 & \textbf{108.29} \\
+    Speedup vs.\ \texttt{v1} / \texttt{v2} & $1.00\times$ / --- & $1.37\times$ / $1.00\times$ & $1.92\times$ / $1.40\times$ & $1.72\times$ / $1.25\times$ & $\mathbf{1.93\times}$ / $\mathbf{1.40\times}$ \\
+    \midrule
+    Executed Instructions ($\times 10^9$) & 47.25 & 34.90 & \textbf{22.40} & 22.49 & 25.35 \\
+    Fused FP32 Insts ($\times 10^9$) & 10.74 & 10.74 & 9.66 & 9.66 & 9.66 \\
+    Non-Fused FP32 Insts ($\times 10^9$) & 19.33 & 17.18 & \textbf{8.34} & 8.37 & 9.14 \\
+    FP32 Roofline Peak (\%) & 50\% & 65\% & 65\% & 58\% & \textbf{67\%} \\
+    \midrule
+    Compute (SM) Throughput (\%) & 84.33\% & \textbf{93.80\%} & 84.87\% & 75.89\% & 88.88\% \\
+    SM Busy / FMA Pipe (\%) & 77.31\% & \textbf{95.28\%} & 93.05\% & 79.12\% & 92.32\% \\
+    Memory Throughput (\%) & 84.33\% & 31.34\% & 21.41\% & \textbf{19.89\%} & 42.27\% \\
+    L1/TEX Throughput (\%) & 88.35\% & 62.69\% & 37.98\% & \textbf{34.75\%} & 75.14\% \\
+    L1/TEX Hit Rate (\%) & 96.17\% & 18.36\% & 15.80\% & 3.26\% & 17.75\% \\
+    DRAM Throughput (\%) & 0.01\% & 0.01\% & 0.02\% & 0.02\% & 0.02\% \\
+    L2 Hit Rate (\%) & 94.41\% & 99.73\% & 101.10\% & 99.85\% & 98.78\% \\
+    \midrule
+    Executed IPC (Active) & 2.43 & 2.38 & 2.31 & 1.97 & \textbf{2.48} \\
+    Warp Cycles / Issued Inst & 12.00 & 11.88 & \textbf{5.53} & 6.59 & 5.77 \\
+    Registers / Thread & 40 & 62 & 101 & 64 & 77 \\
+    Static Shared Mem / Block & 0~B & 1.02~KB & 3.58~KB & 7.94~KB & 1.79~KB \\
+    Occupancy (Theor.\ / Ach.) & 100\% / 91.13\% & 100\% / 88.42\% & 50\% / 39.93\% & 50\% / 40.63\% & 50\% / 44.74\% \\
+    Waves Per SM & 3.56 & 3.56 & 1.78 & 1.78 & 3.56 \\
+    Branch Efficiency (\%) & 100.00\% & 100.00\% & 83.06\% & 75.55\% & 94.75\% \\
+    \bottomrule
+    \end{tabular}
+    \end{adjustbox}
+    \end{table*}
+
+    \subsection*{Architectural Observations}
+    \begin{itemize}
+        \item \textbf{\texttt{v1} is L1/LSU-bound, not DRAM-bound:} Because the $N=262{,}144$ particle working set fits within the L2 cache (\texttt{DRAM Throughput} $= 0.01\%$), the naive kernel is limited 
+        by un-tiled scalar global loads (\texttt{L1/TEX Throughput} $= 88.35\%$, utilizing $4.0$ of $32$~bytes per sector) that saturate the L1 load/store (\texttt{LG}) instruction queue ($5.9$~stall cycles
+        per issued instruction, or $49.3\%$ of issue cycles). This limits \texttt{v1} to $50\%$ of peak FP32 Roofline throughput.
+        \item \textbf{\texttt{v2} eliminates memory stalls and becomes FMA-bound:} Shared-memory tiling reduces \texttt{Memory Throughput} from $84.33\%$ to $31.34\%$ and cuts total executed instructions by
+        $26.1\%$ ($47.25\text{B} \rightarrow 34.90\text{B}$), shifting the bottleneck to the FMA pipeline ($95.28\%$ \texttt{SM Busy}, $65\%$ FP32 Roofline peak) and yielding a $1.37\times$ kernel speedup
+        ($208.49 \rightarrow 151.83\text{~ms}$). The remaining limitations are $O(N^2)$ redundant pair evaluations and uncoalesced \texttt{float3} global stores ($10.7$ of $32$~bytes per sector).
+        \item \textbf{\texttt{opt} ($T{=}32$) overcomes the FMA ceiling by halving algorithmic work:} Applying Newton's third-law symmetry, warp-shuffle reductions, thread coarsening, and SoA acceleration
+        stores cuts executed instructions by $35.8\%$ vs.\ \texttt{v2} ($34.90\text{B} \rightarrow 22.40\text{B}$ at $C{=}4$) and halves warp issue latency ($11.88 \rightarrow 5.53$~cycles), achieving a
+        $1.40\times$ speedup over \texttt{v2} ($1.92\times$--$1.93\times$ over \texttt{v1}).
+        \item \textbf{Why $T{=}64, C{=}4$ underperforms $T{=}32, C{=}4$ ($121.17$ vs.\ $108.39\text{~ms}$):} Although increasing $T$ from $32$ to $64$ reduces register count ($101 \rightarrow 64$), static
+        shared memory grows to $7.94\text{~KB/block}$, capping resident blocks at $8$/SM and keeping theoretical occupancy at $50\%$ ($1.78$ waves/SM). Meanwhile, $T{=}64$ loses the single-warp fast path 
+  	($2$~warps/block instead of~$1$), adding shared-memory warp reduction barriers that lower active IPC ($2.31 \rightarrow 1.97$) and FP32 Roofline utilization ($65\% \rightarrow 58\%$).
+        \item \textbf{Coarsening trade-off at $T{=}32$ ($C{=}4$ vs.\ $C{=}2$):} Coarsening by $C{=}4$ executes $11.7\%$ fewer instructions ($22.40\text{B}$ vs.\ $25.35\text{B}$) and halves L1/TEX traffic
+        ($37.98\%$ vs.\ $75.14\%$) by reusing loaded $j$-particles across four $i$-particles. Conversely, $C{=}2$ doubles the grid to $4{,}096$ blocks ($3.56$ vs.\ $1.78$ waves/SM), reducing the tail-wave
+        penalty and raising achieved occupancy ($44.74\%$ vs.\ $39.93\%$), active IPC ($2.48$), and FP32 Roofline peak ($67\%$), resulting in virtually identical single-kernel runtime ($108.29$ vs.\
+        $108.39\text{~ms}$) on the TITAN RTX.
+    \end{itemize}
+\clearpage
+\section*{Appendix: AI Usage Disclosure}
+
+In accordance with the ITCS 6145/8145 Assignment~8 LLM Usage Policy, this appendix documents all Large Language Model (LLM) assistance used during the development of this project. Beyond initial baseline scaffolding, AI was also used in part to assist with debugging, summarizing and plotting benchmark and profiling data, and writing and formatting this final report.
+
+\subsection*{1. LLM(s) Used}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Model:} Gemini 3.8 Flash (High) / Antigravity Agent
+    \item \textbf{Dates of Access:} 2026-11-24 -- 2026-12-03
+\end{itemize}
+
+\subsection*{2. Verbatim Prompts}
+The following verbatim prompt produced initial CUDA code that was retained and built upon for \texttt{nbody-cuda-v1} and \texttt{nbody-cuda-v2}:
+
+\begin{lstlisting}[caption={Verbatim prompt used to generate initial v1 and v2 CUDA implementations.},label={lst:ai-prompt}]
+based on the information in itcs6145_8145_assignments-8.pdf, following the LLM usage policy, implement an initial CUDA kernel for v1 and v2 utilizing the preexisting file structure using the provided skeleton kernels in the document.
+\end{lstlisting}
+
+\subsection*{3. Evaluation of LLM Output and Corrections}
+During code review and verification against the assignment specification and reference visualization tools, the following behaviors were observed:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Binary Header Size Alignment:} Section~5.1 of the specification labels the \texttt{.nbod} header as ``64 bytes, packed,'' but enumerates fields totaling 72~bytes (\texttt{magic}: 8\,B, \texttt{version}: 4\,B, \texttt{N}: 4\,B, \texttt{G}: 8\,B, \texttt{epsilon}: 8\,B, \texttt{dt}: 8\,B, \texttt{reserved}: 32\,B). The LLM identified this discrepancy and aligned \texttt{struct NbodHeader} to 72~bytes to match the reference readers in \texttt{vis\_tools/render\_trajectory.py} and \texttt{vis\_trajectory.ipynb}.
+    \item \textbf{Shared-Memory Tile Synchronization and Dispatch:} For \texttt{nbody-cuda-v2}, the LLM enforced \texttt{blockDim.x == TILE} so that all threads in a block participate in loading the shared-memory tile without out-of-bounds indexing, and implemented runtime template dispatch for $T \in \{64, 128, 256, 512\}$.
+    \item \textbf{Leapfrog Force Reuse:} The LLM structured the St\"{o}rmer--Verlet leapfrog loop to perform a single $\mathcal{O}(N^2)$ force evaluation per timestep by reusing $a^{n+1}$ across step boundaries rather than recomputing forces twice per step.
+    \item \textbf{Overlooked Performance Optimizations:} While the generated baseline kernels were functionally correct, the LLM did not automatically apply hardware-specific memory and occupancy optimizations such as read-only cache loads (\texttt{\_\_ldg}) or register-pressure tuning (\texttt{\_\_launch\_bounds\_\_}). These were identified and implemented manually in \texttt{nbody-opt}.
+\end{itemize}
+
+\subsection*{4. Attribution of Optimizations}
+
+\subsubsection*{LLM-Suggested / Specification-Derived Components}
+\begin{itemize}[leftmargin=*]
+    \item Baseline force-kernel skeletons adapted from Listings~1 and~2 of the assignment specification.
+    \item Host-side \texttt{float4} AoS interleaving of $(x, y, z, m)$ for 16-byte coalesced global device loads in \texttt{nbody-cuda-v2}.
+    \item Compile-time template dispatch mechanism for runtime tile-size benchmarking ($T \in \{64, 128, 256, 512\}$).
+    \item Iterative review feedback and Nsight Compute profiling analysis for \texttt{nbody-opt} (including evaluating $C{=}4$ coarsening vs.\ $C{=}2$ wave occupancy and implementing the \texttt{-DOPT\_COARSE} compile-time toggle).
+\end{itemize}
+
+\subsubsection*{Student-Implemented Optimizations (\texttt{nbody-opt})}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Shared-Memory Tiling and 16-Byte \texttt{float4} Coalescing} (inherited from \texttt{v2}): Packs particle positions and masses $(x, y, z, m)$ into \texttt{float4} vectors and stages blocks of $B = C \cdot T$ particles in \texttt{\_\_shared\_\_ float4 tile\_pos[B]} to reduce global memory traffic.
+    \item \textbf{Read-Only Cache Loads (\texttt{\_\_ldg}):} Replaces standard global memory loads with \texttt{\_\_ldg} loads (\texttt{pos\_mass[i\_c]} and \texttt{pos\_mass[j\_c]}) to route particle reads through the GPU's read-only/texture cache path.
+    \item \textbf{Adaptive Occupancy Hints (\texttt{\_\_launch\_bounds\_\_}):} Applies \texttt{\_\_launch\_bounds\_\_} per tile size to bound register pressure and target SM residency.
+    \item \textbf{Newton's 3rd Law Cyclic Tile Symmetry:} Halves total pairwise force evaluations by computing reciprocal forces ($\mathbf{F}_{ji} = -\mathbf{F}_{ij}$) for upper-triangular interactions within diagonal tiles and cyclic off-diagonal tiles ($d = 1 \dots \lfloor \text{num\_tiles}/2 \rfloor$, with even-tile tie-breaking via $b < \text{num\_tiles}/2$).
+    \item \textbf{Thread Coarsening / Register Tiling ($C \in \{2, 4\}$):} Accumulates forces for $C$ target particles per thread in registers (\texttt{pi[C]}, \texttt{ax[C]}, \texttt{ay[C]}, \texttt{az[C]}), reusing each loaded $j$-particle across $C$ particles (capped at $C{=}2$ for $T{=}512$ to fit within 48\,KB static shared memory).
+    \item \textbf{Warp-Shuffle Exchange (\texttt{\_\_shfl\_xor\_sync}) and Non-Atomic Reduction:} Replaces shared-memory atomics in off-diagonal tiles with 32-step butterfly warp exchanges (\texttt{lane \^{} step}) and per-warp staging buffers (\texttt{warp\_rx/ry/rz}), avoiding inner-loop shared-memory contention.
+    \item \textbf{Single-Warp \texttt{if constexpr} Fast Path ($T{=}32$):} For $T{=}32$ (\texttt{WARPS == 1}), eliminates cross-warp shared-memory staging and both intra-tile \texttt{\_\_syncthreads()} barriers, writing accumulated $j$-forces directly via global \texttt{atomicAdd}.
+    \item \textbf{SoA Acceleration Outputs and Optimized Kick Kernel:} Separates output accelerations into coalesced Structure-of-Arrays \texttt{float} buffers (\texttt{ax\_out}, \texttt{ay\_out}, \texttt{az\_out}) read by \texttt{kick\_kernel\_opt}, avoiding uncoalesced 12-byte \texttt{float3} stores.
+    \item \textbf{Explicit \texttt{fmaf}, \texttt{rsqrtf}, and Loop Unrolling:} Uses explicit \texttt{fmaf} operations, fast reciprocal square root (\texttt{rsqrtf(dist2) / dist2} with \texttt{--use\_fast\_math}), and \texttt{\#pragma unroll 16} across the warp-shuffle loop.
+\end{enumerate}
+
+\end{document}

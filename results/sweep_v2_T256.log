@@ -1,0 +1,29 @@
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 256 threads/block
+       Shared Memory per block: 4096 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: results/v2-sim.nbod
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=256)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 256
+  Total GPU time            : 78555.10 ms (78.555 s)
+  Total Wall-clock time     : 78555.19 ms (78.555 s)
+  I/O Snapshot time         : 78547.74 ms (78.548 s)
+  Avg time per step         : 130.925 ms
+  Interaction Rate          : 524.876 billion pairs/sec
+  Performance               : 10497.52 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 61 -> results/v2-sim.nbod
+================================================================

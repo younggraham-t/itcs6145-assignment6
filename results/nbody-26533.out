@@ -1,0 +1,39 @@
+Wed Dec  2 13:14:01 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.196.07             Driver Version: 580.196.07     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce GTX 1080 Ti     On  |   00000000:1A:00.0 Off |                  N/A |
+| 23%   25C    P8              8W /  250W |       2MiB /  11264MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+rm -f nbody-cuda-v1 nbody-cuda-v2 nbody-opt *.o sim.nbod sim256.nbod
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v1.cu -o nbody-cuda-v1
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+src/nbody_cuda_v1.cu: In function ‘EnergyMetrics compute_energy_momentum(const float*, const float*, const float*, const float*, const float*, const float*, const float*, double*, double*, double*, double*, double*, int, float, float, int)’:
+src/nbody_cuda_v1.cu:38:29: warning: unused parameter ‘block_size’ [-Wunused-parameter]
+   38 |     int N, float G, float eps2, int block_size)
+      |                         ~~~~^~~~~~~~~~
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v2.cu -o nbody-cuda-v2
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_opt.cu -o nbody-opt
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+================================================================
+  Baseline Benchmark: nbody-cuda-v1 (BLOCK in {256})
+  IC=IC_GEN/galaxy-16k.dat  STEPS=200  SAVE_BLOCK=256 -> results/v1-sim.nbod
+================================================================
+
+--- Running nbody-cuda-v1 with BLOCK=256 ---
+IC_GEN/galaxy-16k.dat: No such file or directory
+make: *** [Makefile:60: sweep-v1] Error 1

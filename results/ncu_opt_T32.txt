@@ -1,0 +1,5 @@
+==PROF== Connected to process 3635997 (/users/gyoung22/assignment6/nbody-opt)
+==PROF== Profiling "force_opt": 
+==ERROR== Failed to profile "force_opt" in process 3635997
+==PROF== Trying to shutdown target application
+==ERROR== The application returned an error code (9).

@@ -1,0 +1,8 @@
+rm -f nbody-cuda-v1 nbody-cuda-v2 nbody-opt eval-energy *.o sim.nbod sim256.nbod
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v1.cu -o nbody-cuda-v1
+src/nbody_cuda_v1.cu: In function ‘EnergyMetrics compute_energy_momentum(const float*, const float*, const float*, const float*, const float*, const float*, const float*, double*, double*, double*, double*, double*, int, float, float, int)’:
+src/nbody_cuda_v1.cu:38:29: warning: unused parameter ‘block_size’ [-Wunused-parameter]
+   38 |     int N, float G, float eps2, int block_size)
+      |                         ~~~~^~~~~~~~~~
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v2.cu -o nbody-cuda-v2
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_opt.cu -o nbody-opt

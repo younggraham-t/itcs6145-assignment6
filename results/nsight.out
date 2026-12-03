@@ -1,0 +1,273 @@
+rm -f nbody-cuda-v1 nbody-cuda-v2 nbody-opt eval-energy *.o sim.nbod sim256.nbod
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v1.cu -o nbody-cuda-v1
+src/nbody_cuda_v1.cu: In function ‘EnergyMetrics compute_energy_momentum(const float*, const float*, const float*, const float*, const float*, const float*, const float*, double*, double*, double*, double*, double*, int, float, float, int)’:
+src/nbody_cuda_v1.cu:38:29: warning: unused parameter ‘block_size’ [-Wunused-parameter]
+   38 |     int N, float G, float eps2, int block_size)
+      |                         ~~~~^~~~~~~~~~
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v2.cu -o nbody-cuda-v2
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_opt.cu -o nbody-opt
+==PROF== Connected to process 3636421 (/users/gyoung22/assignment6/nbody-opt)
+==PROF== Profiling "force_opt": 0%....50%....100% - 31 passes
+================================================================
+  ITCS 6145/8145 Assignment 8 — Optimized CUDA Kernel (nbody-opt)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Performance Summary — nbody-opt
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 2
+  Tile size (T)             : 32
+  Total GPU time            : 12403.31 ms (12.403 s)
+  Total Wall-clock time     : 12403.34 ms (12.403 s)
+  Avg time per step         : 6201.657 ms
+  Interaction Rate          : 11.081 billion pairs/sec
+  Performance               : 221.62 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97848466e-02
+  Relative Energy Error     : 0.0000% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.8936e-10
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+==PROF== Disconnected from process 3636421
+[3636421] nbody-opt@127.0.0.1
+  void force_opt<32, 4>(const float4 *, float *, float *, float *, int, float, float) (2048, 1, 1)x(32, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: GPU Speed Of Light Throughput
+    ----------------------- ----------- --------------
+    Metric Name             Metric Unit   Metric Value
+    ----------------------- ----------- --------------
+    DRAM Frequency                  Ghz           6.50
+    SM Frequency                    Ghz           1.36
+    Elapsed Cycles                cycle    147,867,415
+    Memory Throughput                 %          21.41
+    DRAM Throughput                   %           0.02
+    Duration                         ms         108.33
+    L1/TEX Cache Throughput           %          37.99
+    L2 Cache Throughput               %           3.00
+    SM Active Cycles              cycle 134,315,893.12
+    Compute (SM) Throughput           %          84.88
+    ----------------------- ----------- --------------
+
+    INF   This workload is utilizing greater than 80.0% of the available compute or memory performance of the device.   
+          To further improve performance, work will likely need to be shifted from the most utilized to another unit.   
+          Start by analyzing workloads in the Compute Workload Analysis section.                                        
+
+    Section: GPU Speed Of Light Roofline Chart
+    INF   The ratio of peak float (fp32) to double (fp64) performance on this device is 32:1. The workload achieved 65% 
+          of this device's fp32 peak performance and 0% of its fp64 peak performance. See the Kernel Profiling Guide    
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#roofline) for more details on roofline      
+          analysis.                                                                                                     
+
+    Section: PM Sampling
+    ------------------------- ----------- ------------
+    Metric Name               Metric Unit Metric Value
+    ------------------------- ----------- ------------
+    Maximum Buffer Size             Mbyte        21.43
+    Dropped Samples                sample          926
+    Maximum Sampling Interval       cycle       40,000
+    # Pass Groups                                    1
+    ------------------------- ----------- ------------
+
+    Section: Compute Workload Analysis
+    -------------------- ----------- ------------
+    Metric Name          Metric Unit Metric Value
+    -------------------- ----------- ------------
+    Executed Ipc Active   inst/cycle         2.32
+    Executed Ipc Elapsed  inst/cycle         2.11
+    Issue Slots Busy               %        57.91
+    Issued Ipc Active     inst/cycle         2.32
+    SM Busy                        %        93.24
+    -------------------- ----------- ------------
+
+    OPT   FMA is the highest-utilized pipeline (93.2%) based on active cycles, taking into account the rates of its     
+          different instructions. It executes 32-bit floating point (FADD, FMUL, FMAD, ...) and integer (IMUL, IMAD)    
+          operations. The pipeline is over-utilized and likely a performance bottleneck. Based on the number of         
+          executed instructions, the highest utilized pipeline (93.2%) is FMA. It executes 32-bit floating point        
+          (FADD, FMUL, FMAD, ...) and integer (IMUL, IMAD) operations. Comparing the two, the overall pipeline          
+          utilization appears to be caused by frequent, low-latency instructions. See the Kernel Profiling Guide        
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-decoder) or hover over the          
+          pipeline name to understand the workloads handled by each pipeline. The Instruction Statistics section shows  
+          the mix of executed instructions for this workload. Check the Warp State Statistics section for which         
+          reasons cause warps to stall.                                                                                 
+
+    Section: Memory Workload Analysis
+    ----------------- ----------- ------------
+    Metric Name       Metric Unit Metric Value
+    ----------------- ----------- ------------
+    Memory Throughput     Mbyte/s       134.63
+    Mem Busy                    %        18.99
+    Max Bandwidth               %        21.41
+    L1/TEX Hit Rate             %        15.98
+    L2 Hit Rate                 %        99.87
+    Mem Pipes Busy              %        21.41
+    ----------------- ----------- ------------
+
+    Section: Scheduler Statistics
+    ---------------------------- ----------- ------------
+    Metric Name                  Metric Unit Metric Value
+    ---------------------------- ----------- ------------
+    One or More Eligible                   %        58.04
+    Issued Warp Per Scheduler                        0.58
+    No Eligible                            %        41.96
+    Active Warps Per Scheduler          warp         3.21
+    Eligible Warps Per Scheduler        warp         1.57
+    ---------------------------- ----------- ------------
+
+    OPT   Est. Local Speedup: 15.12%                                                                                    
+          Every scheduler is capable of issuing one instruction per cycle, but for this workload each scheduler only    
+          issues an instruction every 1.7 cycles. This might leave hardware resources underutilized and may lead to     
+          less optimal performance. Out of the maximum of 8 warps per scheduler, this workload allocates an average of  
+          3.21 active warps per scheduler, but only an average of 1.57 warps were eligible per cycle. Eligible warps    
+          are the subset of active warps that are ready to issue their next instruction. Every cycle with no eligible   
+          warp results in no instruction being issued and the issue slot remains unused. To increase the number of      
+          eligible warps, avoid possible load imbalances due to highly different execution durations per warp.          
+          Reducing stalls indicated on the Warp State Statistics and Source Counters sections can help, too.            
+
+    Section: Warp State Statistics
+    ---------------------------------------- ----------- ------------
+    Metric Name                              Metric Unit Metric Value
+    ---------------------------------------- ----------- ------------
+    Warp Cycles Per Issued Instruction             cycle         5.53
+    Warp Cycles Per Executed Instruction           cycle         5.53
+    Avg. Active Threads Per Warp                                31.92
+    Avg. Not Predicated Off Threads Per Warp                    31.89
+    ---------------------------------------- ----------- ------------
+
+    OPT   Est. Speedup: 15.12%                                                                                          
+          On average, each warp of this workload spends 1.7 cycles being stalled waiting for the execution pipe to be   
+          available. This stall occurs when all active warps execute their next instruction on a specific,              
+          oversubscribed math pipeline. Try to increase the number of active warps to hide the existent latency or try  
+          changing the instruction mix to utilize all available pipelines in a more balanced way. This stall type       
+          represents about 31.2% of the total average of 5.5 cycles between issuing two instructions.                   
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Speedup: 15.12%                                                                                          
+          On average, each warp of this workload spends 1.7 cycles being stalled waiting for the micro scheduler to     
+          select the warp to issue. Not selected warps are eligible warps that were not picked by the scheduler to      
+          issue that cycle as another warp was selected. A high number of not selected warps typically means you have   
+          sufficient warps to cover warp latencies and you may consider reducing the number of active warps to          
+          possibly increase cache coherence and data locality. This stall type represents about 31.0% of the total      
+          average of 5.5 cycles between issuing two instructions.                                                       
+    ----- --------------------------------------------------------------------------------------------------------------
+    INF   Check the Warp Stall Sampling (All Samples) table for the top stall locations in your source based on         
+          sampling data. The Kernel Profiling Guide                                                                     
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-reference) provides more details    
+          on each stall reason.                                                                                         
+
+    Section: Instruction Statistics
+    ---------------------------------------- ----------- --------------
+    Metric Name                              Metric Unit   Metric Value
+    ---------------------------------------- ----------- --------------
+    Avg. Executed Instructions Per Scheduler        inst  77,780,078.22
+    Executed Instructions                           inst 22,400,662,528
+    Avg. Issued Instructions Per Scheduler          inst  77,782,828.03
+    Issued Instructions                             inst 22,401,454,473
+    ---------------------------------------- ----------- --------------
+
+    OPT   Est. Speedup: 21.59%                                                                                          
+          This kernel executes 9664647168 fused and 8337528832 non-fused FP32 instructions. By converting pairs of      
+          non-fused instructions to their fused                                                                         
+          (https://docs.nvidia.com/cuda/floating-point/#cuda-and-floating-point), higher-throughput equivalent, the     
+          achieved FP32 performance could be increased by up to 23% (relative to its current performance). Check the    
+          Source page to identify where this kernel executes FP32 instructions.                                         
+
+    Section: Launch Statistics
+    -------------------------------- --------------- ---------------
+    Metric Name                          Metric Unit    Metric Value
+    -------------------------------- --------------- ---------------
+    Block Size                                                    32
+    Function Cache Configuration                     CachePreferNone
+    Grid Size                                                  2,048
+    Registers Per Thread             register/thread             101
+    Shared Memory Configuration Size           Kbyte           65.54
+    Driver Shared Memory Per Block        byte/block               0
+    Dynamic Shared Memory Per Block       byte/block               0
+    Static Shared Memory Per Block       Kbyte/block            3.58
+    # SMs                                         SM              72
+    Stack Size                                                 1,024
+    Threads                                   thread          65,536
+    # TPCs                                                        36
+    Enabled TPC IDs                                              all
+    Uses Green Context                                             0
+    Waves Per SM                                                1.78
+    -------------------------------- --------------- ---------------
+
+    OPT   Est. Speedup: 50%                                                                                             
+          A wave of thread blocks is defined as the maximum number of blocks that can be executed in parallel on the    
+          target GPU. The number of blocks in a wave depends on the number of multiprocessors and the theoretical       
+          occupancy of the kernel. This kernel launch results in 1 full waves and a partial wave of 896 thread blocks.  
+          Under the assumption of a uniform execution duration of all thread blocks, this partial wave may account for  
+          up to 50.0% of the total runtime of this kernel. Try launching a grid with no partial wave. The overall       
+          impact of this tail effect also lessens with the number of full waves executed for a grid. See the Hardware   
+          Model (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-hw-model) description for     
+          more details on launch configurations.                                                                        
+
+    Section: Occupancy
+    ------------------------------- ----------- ------------
+    Metric Name                     Metric Unit Metric Value
+    ------------------------------- ----------- ------------
+    Block Limit SM                        block           16
+    Block Limit Registers                 block           16
+    Block Limit Shared Mem                block           18
+    Block Limit Warps                     block           32
+    Theoretical Active Warps per SM        warp           16
+    Theoretical Occupancy                     %           50
+    Achieved Occupancy                        %        40.01
+    Achieved Active Warps Per SM           warp        12.80
+    ------------------------------- ----------- ------------
+
+    OPT   Est. Speedup: 15.12%                                                                                          
+          The 4.00 theoretical warps per scheduler this kernel can issue according to its occupancy are below the       
+          hardware maximum of 8. This kernel's theoretical occupancy (50.0%) is limited by the number of blocks that    
+          can fit on the SM, and the number of required registers.                                                      
+
+    Section: GPU and Memory Workload Distribution
+    -------------------------- ----------- --------------
+    Metric Name                Metric Unit   Metric Value
+    -------------------------- ----------- --------------
+    Average DRAM Active Cycles       cycle     151,923.33
+    Total DRAM Elapsed Cycles        cycle  8,444,571,648
+    Average L1 Active Cycles         cycle 134,315,893.12
+    Total L1 Elapsed Cycles          cycle 10,623,274,332
+    Average L2 Active Cycles         cycle  29,381,835.17
+    Total L2 Elapsed Cycles          cycle  6,707,690,496
+    Average SM Active Cycles         cycle 134,315,893.12
+    Total SM Elapsed Cycles          cycle 10,623,274,332
+    Average SMSP Active Cycles       cycle 134,026,104.02
+    Total SMSP Elapsed Cycles        cycle 42,493,097,328
+    -------------------------- ----------- --------------
+
+    OPT   Est. Speedup: 8.367%                                                                                          
+          One or more SMs have a much higher number of active cycles than the average number of active cycles. Maximum  
+          instance value is 9.19% above the average, while the minimum instance value is 3.46% below the average.       
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Speedup: 8.549%                                                                                          
+          One or more SMSPs have a much higher number of active cycles than the average number of active cycles.        
+          Maximum instance value is 9.41% above the average, while the minimum instance value is 3.28% below the        
+          average.                                                                                                      
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Speedup: 8.367%                                                                                          
+          One or more L1 Slices have a much higher number of active cycles than the average number of active cycles.    
+          Maximum instance value is 9.19% above the average, while the minimum instance value is 3.46% below the        
+          average.                                                                                                      
+
+    Section: Source Counters
+    ------------------------- ----------- ------------
+    Metric Name               Metric Unit Metric Value
+    ------------------------- ----------- ------------
+    Branch Instructions Ratio           %         0.00
+    Branch Instructions              inst   66,421,760
+    Branch Efficiency                   %        83.06
+    Avg. Divergent Branches                  27,598.22
+    ------------------------- ----------- ------------
+
+    OPT   Est. Speedup: 0.05193%                                                                                        
+          This kernel has uncoalesced shared accesses resulting in a total of 651264 excessive wavefronts (0% of the    
+          total 1141602304 wavefronts). Check the L1 Wavefronts Shared Excessive table for the primary source           
+          locations. The CUDA Best Practices Guide                                                                      
+           (https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#shared-memory-in-matrix-multiplication-c
+          -ab) has an example on optimizing shared memory accesses.                                                     
+

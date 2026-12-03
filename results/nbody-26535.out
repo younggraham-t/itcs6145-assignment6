@@ -1,0 +1,371 @@
+Wed Dec  2 13:20:11 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.196.07             Driver Version: 580.196.07     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce GTX 1080 Ti     On  |   00000000:1A:00.0 Off |                  N/A |
+| 23%   25C    P8              8W /  250W |       2MiB /  11264MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+rm -f nbody-cuda-v1 nbody-cuda-v2 nbody-opt *.o sim.nbod sim256.nbod
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v1.cu -o nbody-cuda-v1
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+src/nbody_cuda_v1.cu: In function ‘EnergyMetrics compute_energy_momentum(const float*, const float*, const float*, const float*, const float*, const float*, const float*, double*, double*, double*, double*, double*, int, float, float, int)’:
+src/nbody_cuda_v1.cu:38:29: warning: unused parameter ‘block_size’ [-Wunused-parameter]
+   38 |     int N, float G, float eps2, int block_size)
+      |                         ~~~~^~~~~~~~~~
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_v2.cu -o nbody-cuda-v2
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+nvcc -O3 -std=c++17 -arch=native --use_fast_math -lineinfo -Xcompiler -Wall,-Wextra -Isrc src/nbody_cuda_opt.cu -o nbody-opt
+nvcc warning : Support for offline compilation for architectures prior to '<compute/sm/lto>_75' will be removed in a future release (Use -Wno-deprecated-gpu-targets to suppress warning).
+================================================================
+  Baseline Benchmark: nbody-cuda-v1 (BLOCK in {64 128 256 512})
+  IC=IC_gen/galaxy-256k.dat  STEPS=600  SAVE_BLOCK=256 -> results/v1-sim.nbod
+================================================================
+
+--- Running nbody-cuda-v1 with BLOCK=64 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Naive CUDA Baseline (v1)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Grid: 4096 blocks, Block: 64 threads
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v1
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Block size                : 64
+  Total GPU time            : 233888.83 ms (233.889 s)
+  Total Wall-clock time     : 233895.98 ms (233.896 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 389.815 ms
+  Interaction Rate          : 176.288 billion pairs/sec
+  Performance               : 3525.75 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868402e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7777e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+
+--- Running nbody-cuda-v1 with BLOCK=128 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Naive CUDA Baseline (v1)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Grid: 2048 blocks, Block: 128 threads
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v1
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Block size                : 128
+  Total GPU time            : 239912.42 ms (239.912 s)
+  Total Wall-clock time     : 239920.24 ms (239.920 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 399.854 ms
+  Interaction Rate          : 171.861 billion pairs/sec
+  Performance               : 3437.23 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868402e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7777e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+
+--- Running nbody-cuda-v1 with BLOCK=256 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Naive CUDA Baseline (v1)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Grid: 1024 blocks, Block: 256 threads
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: results/v1-sim.nbod
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v1
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Block size                : 256
+  Total GPU time            : 238932.05 ms (238.932 s)
+  Total Wall-clock time     : 238939.74 ms (238.940 s)
+  I/O Snapshot time         : 238932.10 ms (238.932 s)
+  Avg time per step         : 398.220 ms
+  Interaction Rate          : 172.567 billion pairs/sec
+  Performance               : 3451.33 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868402e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7777e-07
+  Frames saved to file      : 61 -> results/v1-sim.nbod
+================================================================
+
+--- Running nbody-cuda-v1 with BLOCK=512 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Naive CUDA Baseline (v1)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Grid: 512 blocks, Block: 512 threads
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v1
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Block size                : 512
+  Total GPU time            : 238477.30 ms (238.477 s)
+  Total Wall-clock time     : 238484.94 ms (238.485 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 397.462 ms
+  Interaction Rate          : 172.896 billion pairs/sec
+  Performance               : 3457.91 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868402e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7777e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+================================================================
+  Tile Size Sweep: nbody-cuda-v2 (T in {64 128 256 512})
+  IC=IC_gen/galaxy-256k.dat  STEPS=600  SAVE_TILE=256 -> results/v2-sim.nbod
+================================================================
+
+--- Running nbody-cuda-v2 with TILE=64 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 64 threads/block
+       Shared Memory per block: 1024 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=64)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 64
+  Total GPU time            : 109633.27 ms (109.633 s)
+  Total Wall-clock time     : 109636.75 ms (109.637 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 182.722 ms
+  Interaction Rate          : 376.087 billion pairs/sec
+  Performance               : 7521.75 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+
+--- Running nbody-cuda-v2 with TILE=128 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 128 threads/block
+       Shared Memory per block: 2048 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=128)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 128
+  Total GPU time            : 116633.30 ms (116.633 s)
+  Total Wall-clock time     : 116637.06 ms (116.637 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 194.389 ms
+  Interaction Rate          : 353.516 billion pairs/sec
+  Performance               : 7070.31 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+
+--- Running nbody-cuda-v2 with TILE=256 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 256 threads/block
+       Shared Memory per block: 4096 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: results/v2-sim.nbod
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=256)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 256
+  Total GPU time            : 119354.71 ms (119.355 s)
+  Total Wall-clock time     : 119358.57 ms (119.359 s)
+  I/O Snapshot time         : 119350.21 ms (119.350 s)
+  Avg time per step         : 198.925 ms
+  Interaction Rate          : 345.455 billion pairs/sec
+  Performance               : 6909.10 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 61 -> results/v2-sim.nbod
+================================================================
+
+--- Running nbody-cuda-v2 with TILE=512 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Tiled Shared-Memory CUDA (v2)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+[CUDA] Tiled Kernel: Tile Size T = 512 threads/block
+       Shared Memory per block: 8192 bytes
+[CONFIG] Total steps: 600, Snapshot frequency: 10, Output: (disabled)
+[INIT] E0 = -8.978485e-02 (KE = 7.941648e-01, PE = -8.839497e-01)  |P0| = 1.000000e+00
+
+================================================================
+  Simulation Performance Summary — nbody-cuda-v2 (TILE=512)
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 512
+  Total GPU time            : 123545.31 ms (123.545 s)
+  Total Wall-clock time     : 123549.28 ms (123.549 s)
+  I/O Snapshot time         : 0.00 ms (0.000 s)
+  Avg time per step         : 205.909 ms
+  Interaction Rate          : 333.737 billion pairs/sec
+  Performance               : 6674.75 GFLOP/s
+----------------------------------------------------------------
+  Initial Energy (E0)       : -8.97848511e-02
+  Final Energy (E_end)      : -8.97868392e-02
+  Relative Energy Error     : 0.0022% (PASSED <= 1.0%)
+  Relative Momentum Drift   : 2.7708e-07
+  Frames saved to file      : 0 -> (disabled)
+================================================================
+================================================================
+  Tile Size Sweep: nbody-opt (T in {64 128 256 512})
+  IC=IC_gen/galaxy-256k.dat  STEPS=600  SAVE_TILE=256 -> results/opt-sim.nbod
+================================================================
+
+--- Running nbody-opt with TILE=64 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Optimized CUDA Kernel (nbody-opt)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+
+================================================================
+  Performance Summary — nbody-opt
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 64
+  Total GPU time            : 237824.53 ms (237.825 s)
+  Total Wall-clock time     : 237832.16 ms (237.832 s)
+  Avg time per step         : 396.374 ms
+  Interaction Rate          : 173.370 billion pairs/sec
+  Performance               : 3467.40 GFLOP/s
+================================================================
+
+--- Running nbody-opt with TILE=128 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Optimized CUDA Kernel (nbody-opt)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+
+================================================================
+  Performance Summary — nbody-opt
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 128
+  Total GPU time            : 235782.67 ms (235.783 s)
+  Total Wall-clock time     : 235790.27 ms (235.790 s)
+  Avg time per step         : 392.971 ms
+  Interaction Rate          : 174.872 billion pairs/sec
+  Performance               : 3497.43 GFLOP/s
+================================================================
+
+--- Running nbody-opt with TILE=256 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Optimized CUDA Kernel (nbody-opt)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+
+================================================================
+  Performance Summary — nbody-opt
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 256
+  Total GPU time            : 232188.77 ms (232.189 s)
+  Total Wall-clock time     : 232196.19 ms (232.196 s)
+  Avg time per step         : 386.981 ms
+  Interaction Rate          : 177.578 billion pairs/sec
+  Performance               : 3551.57 GFLOP/s
+================================================================
+
+--- Running nbody-opt with TILE=512 ---
+================================================================
+  ITCS 6145/8145 Assignment 8 — Optimized CUDA Kernel (nbody-opt)
+================================================================
+[IC] Loaded IC_gen/galaxy-256k.dat
+     N=262144  G=1.0000  eps=0.0100  dt=0.0050
+
+================================================================
+  Performance Summary — nbody-opt
+================================================================
+  Particles (N)             : 262144
+  Timesteps                 : 600
+  Tile size (T)             : 512
+  Total GPU time            : 235757.28 ms (235.757 s)
+  Total Wall-clock time     : 235764.87 ms (235.765 s)
+  Avg time per step         : 392.929 ms
+  Interaction Rate          : 174.890 billion pairs/sec
+  Performance               : 3497.81 GFLOP/s
+================================================================
+
+================================================================
+  All sweep benchmarks complete. Logs and .nbod saved to results/
+================================================================
